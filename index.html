@@ -3,23 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafaf9">
   <title>Вход — Резерв материалов</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <main class="login">
-    <h1>Вход в систему</h1>
-    <p class="description">Резерв материалов для монтажных заявок</p>
-    <form id="login-form">
-      <label for="login">Логин</label>
-      <input id="login" name="username" type="text" autocomplete="username" required>
-      <label for="password">Пароль</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit">Войти</button>
-      <p id="status" role="status" aria-live="polite"></p>
-    </form>
-    <p class="note">Прототип. Авторизация пока не подключена.</p>
-  </main>
+  <div class="shell">
+    <header class="header">
+      <a class="brand" href="./" aria-label="Резерв — главная">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m16 3 12 7v12l-12 7-12-7V10L16 3Z" stroke="currentColor" stroke-width="2"/><path d="m4 10 12 7 12-7M16 17v12M10 6.5l12 7" stroke="currentColor" stroke-width="2"/></svg>
+        <span>резерв<span class="brand-dot">.</span></span>
+      </a>
+      <span class="header-caption">Рабочее место диспетчера</span>
+      <span class="project-tag">Hack iN Home / 2026</span>
+    </header>
+    <main class="layout">
+      <section class="intro" aria-labelledby="intro-title">
+        <div class="eyebrow"><span class="small-square" aria-hidden="true"></span> Управление материалами</div>
+        <div class="intro-copy">
+          <h2 id="intro-title">Каждый материал.<br><span>На своём месте.</span></h2>
+          <p>Заявки, складские остатки и резервы —<br class="desktop-break"> в одном рабочем пространстве.</p>
+        </div>
+        <div class="intro-bottom">
+          <p>От заявки — к готовому выезду.</p>
+          <div class="workflow" aria-label="Этапы работы"><span>Заявки</span><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>Резерв</span><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>Выезд</span></div>
+        </div>
+      </section>
+      <section class="login-area" aria-labelledby="login-title">
+        <div class="login">
+          <div class="section-label">Доступ в систему</div>
+          <h1 id="login-title">Вход в систему</h1>
+          <p class="description">Введите User ID и пароль,<br>чтобы перейти к работе с заявками.</p>
+          <form id="login-form">
+            <div class="field">
+              <label for="login">User ID</label>
+              <input id="login" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Введите ваш ID" required aria-describedby="id-hint">
+              <p class="field-hint" id="id-hint">Идентификатор пользователя, не email.</p>
+            </div>
+            <div class="field">
+              <label for="password">Пароль</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Введите пароль" required>
+            </div>
+            <button class="submit" type="submit"><span>Войти</span><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+            <p id="status" role="status" aria-live="polite"></p>
+          </form>
+          <a class="preview-link" href="workspace.html">Посмотреть интерфейс</a>
+          <div class="prototype-note"><span class="note-mark" aria-hidden="true">i</span><p>Демонстрационная версия<br><span>Авторизация пока не подключена.<br>Не вводите реальные пароли.</span></p></div>
+        </div>
+      </section>
+    </main>
+    <footer class="footer"><span>Резерв материалов для монтажных заявок</span><span>Команда «РТК монстры»</span></footer>
+  </div>
 </body>
 </html>
