@@ -9,7 +9,7 @@ test('uses RT brand tokens and a real local Cyrillic font', async ({ page }) => 
 });
 
 test('brand ribbon loops on every page without a stop button', async ({ page }) => {
-  for (const route of ['index.html', 'workspace.html', 'error.html']) {
+  for (const route of ['index.html', 'inventory.html', 'history.html', 'help.html', 'import.html', 'error.html']) {
     await page.goto('/' + route);
     const ribbon = page.getByRole('region', { name: 'СТАНКИН × Ростелеком — учебный проект' });
     await expect(ribbon).toBeVisible();
@@ -29,13 +29,11 @@ test('ribbon respects reduced motion and fits a narrow screen', async ({ page })
   expect(await page.locator('.marquee-track').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
-test('uses softer RT-style radii across login, workspace and dialog', async ({ page }) => {
+test('keeps RT-style control and card radii with normal heading spacing', async ({ page }) => {
   await page.goto('/');
-  expect(await page.locator('.intro').evaluate(el => getComputedStyle(el).borderRadius)).toBe('32px');
-  expect(await page.locator('#login').evaluate(el => getComputedStyle(el).borderRadius)).toBe('12px');
-  expect(await page.locator('.submit').evaluate(el => getComputedStyle(el).borderRadius)).toBe('12px');
-  await page.goto('/workspace.html');
+  expect(await page.locator('.action').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('12px');
   expect(await page.locator('.panel').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('24px');
+  expect(await page.locator('h1').evaluate(el => getComputedStyle(el).letterSpacing)).toBe('normal');
   await page.getByRole('button', { name: 'Пример ошибки' }).click();
   expect(await page.getByRole('dialog').evaluate(el => getComputedStyle(el).borderRadius)).toBe('24px');
 });
