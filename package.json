@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "start": "python3 -m http.server 5173 --bind 127.0.0.1",
-    "test": "playwright test"
+    "start": "go run ./cmd/server -addr 127.0.0.1:5173",
+    "test": "playwright test",
+    "test:go": "go test ./..."
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"
