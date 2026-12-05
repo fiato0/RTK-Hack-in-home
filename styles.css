@@ -13,7 +13,8 @@
 .detail-line span, .detail-pad, .operation p { overflow-wrap: anywhere; }
 .detail-line strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 [data-screen="inventory"] table { font-variant-numeric: tabular-nums; }
-[data-screen="inventory"] :is(th, .material-row td):nth-child(n+3) { text-align: right; }
+[data-screen="inventory"] :is(th, .material-row td):nth-child(n+2) { text-align: right; }
+[data-screen="inventory"] table.has-warehouses :is(th, .material-row td):nth-child(2) { text-align: left; }
 [data-screen="inventory"] .material-row td { overflow-wrap: anywhere; }
 #inventory-filters { padding: 0; border: 0; margin-right: auto; }
 #inventory-filters label { display: flex; align-items: center; gap: 8px; width: auto; }

@@ -244,24 +244,58 @@ function emptyAside(title, text) {
   return wrap;
 }
 
-function renderInventory(state) {
-  const choose = document.getElementById('inventory-warehouse');
-  if (state.warehouses) {
-    document.getElementById('inventory-filters').hidden = false;
-    for (const [id] of sortedEntries(state.warehouses)) choose.add(new Option(id, id));
+function inventoryRows(state) {
+  if (!state.warehouses) {
+    return sortedEntries(state.stock).map(([code, balance]) => ({ code, balance }));
   }
-  const warehouses = state.warehouses ? sortedEntries(state.warehouses) : [['Основной склад', state.stock]];
-  const rows = warehouses.flatMap(([warehouse, stock]) =>
-    sortedEntries(stock).map(([code, balance]) => ({ warehouse, code, balance }))
-  );
-  choose.onchange = () => renderInventoryStock(rows.filter(row => !choose.value || row.warehouse === choose.value));
-  renderInventoryStock(rows);
+  const rows = [];
+  const seen = new Set();
+  for (const [warehouse, stock] of sortedEntries(state.warehouses)) {
+    for (const [code, balance] of sortedEntries(stock)) {
+      seen.add(code);
+      rows.push({ warehouse, code, balance });
+    }
+  }
+  for (const [code, balance] of sortedEntries(state.stock)) {
+    if (!seen.has(code)) rows.push({ warehouse: 'Нет на складах', code, balance });
+  }
+  return rows;
 }
 
-function renderInventoryStock(rows) {
+function renderInventory(state) {
+  const multi = Boolean(state.warehouses);
+  const choose = document.getElementById('inventory-warehouse');
+  const table = document.querySelector('[data-screen="inventory"] table');
+  table.classList.toggle('has-warehouses', multi);
+  const head = table.tHead.rows[0];
+  head.replaceChildren();
+  for (const label of multi
+    ? ['Материал', 'Склад', 'Всего', 'В резерве', 'Свободно']
+    : ['Материал', 'Всего', 'В резерве', 'Свободно']) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    head.append(th);
+  }
+  const rows = inventoryRows(state);
+  document.getElementById('inventory-filters').hidden = !multi;
+  if (multi) {
+    const previous = choose.value;
+    choose.replaceChildren(new Option('Все склады', ''));
+    for (const [id] of sortedEntries(state.warehouses)) choose.add(new Option(id, id));
+    if ([...choose.options].some(option => option.value === previous)) choose.value = previous;
+  }
+  const show = () => renderInventoryStock(
+    multi && choose.value ? rows.filter(row => row.warehouse === choose.value) : rows,
+    multi
+  );
+  choose.onchange = show;
+  show();
+}
+
+function renderInventoryStock(rows, multi) {
   document.getElementById('session-note').textContent = 'Набор загружен.';
-  const count = new Set(rows.map(row => row.code)).size;
-  document.getElementById('materials-count').textContent = count + ' ' + materialWord(count);
+  document.getElementById('materials-count').textContent = rows.length + ' ' + materialWord(rows.length);
   document.getElementById('materials-caption').textContent = 'Складские материалы: всего, в резерве и свободно.';
   const note = document.getElementById('inventory-note');
   if (note) note.textContent = 'В резерве — уже обещанное бригадам. Свободно можно выдать следующей заявке.';
@@ -270,7 +304,7 @@ function renderInventoryStock(rows) {
   if (!rows.length) {
     const row = document.createElement('tr');
     const holder = document.createElement('td');
-    holder.colSpan = 5;
+    holder.colSpan = multi ? 5 : 4;
     holder.textContent = 'Нет материалов для отображения.';
     row.append(holder);
     body.append(row);
@@ -279,7 +313,10 @@ function renderInventoryStock(rows) {
   for (const { warehouse, code, balance } of rows) {
     const tr = document.createElement('tr');
     tr.className = 'material-row';
-    tr.append(cell(code), cell(warehouse), cell(numberFormat.format(balance.total)), cell(numberFormat.format(balance.reserved)), cell(numberFormat.format(balance.free)));
+    const values = [code];
+    if (multi) values.push(warehouse);
+    values.push(numberFormat.format(balance.total), numberFormat.format(balance.reserved), numberFormat.format(balance.free));
+    tr.append(...values.map(cell));
     body.append(tr);
   }
 }
