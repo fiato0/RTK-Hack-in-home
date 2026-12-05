@@ -15,7 +15,16 @@ const (
 // Restore is set when every request already carries a status, as in a file
 // this service previously exported. Those statuses are kept instead of
 // calculating a new allocation.
+type WarehouseStock map[string]map[string]int
+
+type Source struct {
+	Warehouse string `json:"warehouse"`
+	Material  string `json:"material"`
+	Quantity  int    `json:"quantity"`
+}
+
 type Dataset struct {
+	Warehouses WarehouseStock
 	Stock      map[string]int
 	StockOrder []string
 	Requests   []InputRequest
@@ -24,6 +33,7 @@ type Dataset struct {
 
 // InputRequest is one application line in file order.
 type InputRequest struct {
+	Warehouse string
 	ID        string
 	Priority  int
 	Items     map[string]int
@@ -34,6 +44,8 @@ type InputRequest struct {
 
 // Request is the working copy used by allocation and cancellation.
 type Request struct {
+	Warehouse string
+	Sources   []Source
 	ID        string
 	Priority  int
 	Items     map[string]int
@@ -45,6 +57,7 @@ type Request struct {
 // Snapshot is the in-memory session after a successful import.
 // Initial stock never changes; free stock is derived from active reserves.
 type Snapshot struct {
+	Warehouses WarehouseStock
 	Initial    map[string]int
 	StockOrder []string
 	Requests   []Request
@@ -52,6 +65,8 @@ type Snapshot struct {
 
 // RequestView is one request in API responses and in the export file.
 type RequestView struct {
+	Warehouse string         `json:"warehouse,omitempty"`
+	Sources   []Source       `json:"sources,omitempty"`
 	ID        string         `json:"id"`
 	Priority  int            `json:"priority"`
 	Status    Status         `json:"status"`
@@ -70,6 +85,7 @@ type StockView struct {
 // State is the read model for the dispatcher screens.
 // The download file is a separate, smaller document.
 type State struct {
+	Warehouses map[string]map[string]StockView
 	Requests   []RequestView
 	Stock      map[string]StockView
 	StockOrder []string

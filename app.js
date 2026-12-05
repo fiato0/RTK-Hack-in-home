@@ -167,29 +167,41 @@ function renderDetails(request) {
     host.append(emptyAside('Заявка не выбрана', 'Выберите строку в списке.'));
     return;
   }
-  const pad = document.createElement('div');
-  pad.className = 'detail-pad';
+  const header = document.createElement('div');
+  header.className = 'request-summary';
   const title = document.createElement('h3');
   title.textContent = request.id;
-  const summary = document.createElement('p');
-  summary.textContent = 'Приоритет ' + request.priority + ' · ' + (STATUS[request.status] || request.status);
-  pad.append(title, summary);
-  pad.append(sectionLabel('Состав'));
-  host.append(pad);
-  for (const [code, qty] of sortedEntries(request.items)) host.append(line(code, qty));
-  if (request.status === 'waiting') {
-    const deficitPad = document.createElement('div');
-    deficitPad.className = 'detail-pad';
-    deficitPad.append(sectionLabel('Не хватает'));
-    host.append(deficitPad);
-    const deficit = sortedEntries(request.deficit);
-    if (!deficit.length) {
-      const none = document.createElement('p');
-      none.className = 'detail-pad';
-      none.textContent = 'Дефицит не указан.';
-      host.append(none);
-    }
-    for (const [code, qty] of deficit) host.append(line(code, qty));
+  const facts = document.createElement('dl');
+  const fields = [['Статус', STATUS[request.status] || request.status], ['Приоритет', request.priority]];
+  if (request.warehouse) fields.push(['Склад выдачи', request.warehouse]);
+  for (const [label, value] of fields) {
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value;
+    facts.append(term, description);
+  }
+  header.append(title, facts);
+  host.append(header);
+
+  const waiting = request.status === 'waiting';
+  const items = sortedEntries(request.items).map(([code, qty]) => {
+    const row = [code, numberFormat.format(qty)];
+    if (waiting) row.push(numberFormat.format(request.deficit?.[code] || 0));
+    return row;
+  });
+  host.append(detailTable('Потребность заявки', waiting ? ['Материал', 'Нужно', 'Не хватает'] : ['Материал', 'Нужно'], items));
+
+  const sources = request.sources || [];
+  const local = sources.filter(source => source.warehouse === request.warehouse);
+  const transfers = sources.filter(source => source.warehouse !== request.warehouse);
+  if (local.length) {
+    host.append(detailTable('Резерв на складе выдачи', ['Материал', 'Кол-во'],
+      local.map(source => [source.material, numberFormat.format(source.quantity)])));
+  }
+  if (transfers.length) {
+    host.append(detailTable('Перевезти на склад «' + request.warehouse + '»', ['Откуда', 'Материал', 'Кол-во'],
+      transfers.map(source => [source.warehouse, source.material, numberFormat.format(source.quantity)])));
   }
   if (request.status === 'reserved') {
     const actions = document.createElement('div');
@@ -204,11 +216,23 @@ function renderDetails(request) {
   }
 }
 
-function sectionLabel(text) {
-  const label = document.createElement('div');
-  label.className = 'section-label';
-  label.textContent = text;
-  return label;
+function detailTable(caption, headings, rows) {
+  const table = document.createElement('table');
+  table.className = 'detail-table';
+  table.createCaption().textContent = caption;
+  const header = table.createTHead().insertRow();
+  for (const heading of headings) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = heading;
+    header.append(th);
+  }
+  const body = table.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    row.append(...values.map(cell));
+  }
+  return table;
 }
 
 function emptyAside(title, text) {
@@ -223,27 +247,41 @@ function emptyAside(title, text) {
 }
 
 function renderInventory(state) {
-  const entries = sortedEntries(state.stock);
-  document.getElementById('session-note').textContent = 'Набор загружен. Остатки приходят с сервера.';
-  document.getElementById('materials-count').textContent = entries.length + ' ' + materialWord(entries.length);
+  const choose = document.getElementById('inventory-warehouse');
+  if (state.warehouses) {
+    document.getElementById('inventory-filters').hidden = false;
+    for (const [id] of sortedEntries(state.warehouses)) choose.add(new Option(id, id));
+  }
+  const warehouses = state.warehouses ? sortedEntries(state.warehouses) : [['Основной склад', state.stock]];
+  const rows = warehouses.flatMap(([warehouse, stock]) =>
+    sortedEntries(stock).map(([code, balance]) => ({ warehouse, code, balance }))
+  );
+  choose.onchange = () => renderInventoryStock(rows.filter(row => !choose.value || row.warehouse === choose.value));
+  renderInventoryStock(rows);
+}
+
+function renderInventoryStock(rows) {
+  document.getElementById('session-note').textContent = 'Набор загружен.';
+  const count = new Set(rows.map(row => row.code)).size;
+  document.getElementById('materials-count').textContent = count + ' ' + materialWord(count);
   document.getElementById('materials-caption').textContent = 'Складские материалы: всего, в резерве и свободно.';
   const note = document.getElementById('inventory-note');
   if (note) note.textContent = 'В резерве — уже обещанное бригадам. Свободно можно выдать следующей заявке.';
   const body = document.getElementById('materials-body');
   body.replaceChildren();
-  if (!entries.length) {
+  if (!rows.length) {
     const row = document.createElement('tr');
     const holder = document.createElement('td');
     holder.colSpan = 5;
-    holder.textContent = 'В наборе нет материалов.';
+    holder.textContent = 'Нет материалов для отображения.';
     row.append(holder);
     body.append(row);
     return;
   }
-  for (const [code, row] of entries) {
+  for (const { warehouse, code, balance } of rows) {
     const tr = document.createElement('tr');
     tr.className = 'material-row';
-    tr.append(cell(code), cell(code), cell(numberFormat.format(row.total)), cell(numberFormat.format(row.reserved)), cell(numberFormat.format(row.free)));
+    tr.append(cell(code), cell(warehouse), cell(numberFormat.format(balance.total)), cell(numberFormat.format(balance.reserved)), cell(numberFormat.format(balance.free)));
     body.append(tr);
   }
 }

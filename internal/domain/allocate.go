@@ -19,6 +19,7 @@ var (
 // A request is reserved only when every line fits into the free stock.
 func NewSnapshot(in Dataset) Snapshot {
 	snap := Snapshot{
+		Warehouses: copyWarehouses(in.Warehouses),
 		Initial:    cloneMap(in.Stock),
 		StockOrder: append([]string{}, in.StockOrder...),
 		Requests:   make([]Request, len(in.Requests)),
@@ -32,6 +33,7 @@ func NewSnapshot(in Dataset) Snapshot {
 			status = req.Status
 		}
 		snap.Requests[i] = Request{
+			Warehouse: req.Warehouse,
 			ID:        req.ID,
 			Priority:  req.Priority,
 			Items:     cloneMap(req.Items),
@@ -77,6 +79,7 @@ func (s Snapshot) Cancel(id string) (Snapshot, error) {
 	if next.Requests[idx].Status != StatusReserved {
 		return Snapshot{}, ErrNotReserved
 	}
+	next.Requests[idx].Sources = nil
 	next.Requests[idx].Status = StatusCancelled
 	next.Requests[idx].Deficit = map[string]int{}
 	next.redistribute()
@@ -104,6 +107,8 @@ func (s Snapshot) View() State {
 	requests := make([]RequestView, len(s.Requests))
 	for i, req := range s.Requests {
 		requests[i] = RequestView{
+			Sources:   append([]Source(nil), req.Sources...),
+			Warehouse: req.Warehouse,
 			ID:        req.ID,
 			Priority:  req.Priority,
 			Status:    req.Status,
@@ -112,17 +117,21 @@ func (s Snapshot) View() State {
 			Deficit:   cloneMap(req.Deficit),
 		}
 	}
-	return State{Requests: requests, Stock: stock, StockOrder: append([]string{}, s.StockOrder...)}
+	return State{Warehouses: s.warehouseView(), Requests: requests, Stock: stock, StockOrder: append([]string{}, s.StockOrder...)}
 }
 
 func (s *Snapshot) redistribute() {
 	free := s.free()
+	byWarehouse := s.warehouseFree()
 	idxs := waitingIndexes(s.Requests)
 	sort.SliceStable(idxs, func(a, b int) bool {
 		return lessRequest(s.Requests[idxs[a]], idxs[a], s.Requests[idxs[b]], idxs[b])
 	})
 	for _, i := range idxs {
 		if fits(free, s.Requests[i].Items) {
+			if byWarehouse != nil {
+				s.Requests[i].Sources = allocateSources(byWarehouse, s.Requests[i])
+			}
 			for code, qty := range s.Requests[i].Items {
 				free[code] -= qty
 			}
@@ -215,12 +224,15 @@ func trailingNumber(id string) (int, bool) {
 
 func (s Snapshot) clone() Snapshot {
 	next := Snapshot{
+		Warehouses: s.Warehouses, // Immutable after import.
 		Initial:    cloneMap(s.Initial),
 		StockOrder: append([]string{}, s.StockOrder...),
 		Requests:   make([]Request, len(s.Requests)),
 	}
 	for i, req := range s.Requests {
 		next.Requests[i] = Request{
+			Sources:   append([]Source(nil), req.Sources...),
+			Warehouse: req.Warehouse,
 			ID:        req.ID,
 			Priority:  req.Priority,
 			Items:     cloneMap(req.Items),

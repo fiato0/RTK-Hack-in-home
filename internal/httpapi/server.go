@@ -19,9 +19,10 @@ type errorBody struct {
 }
 
 type stateBody struct {
-	Loaded   bool                        `json:"loaded"`
-	Requests []domain.RequestView        `json:"requests"`
-	Stock    map[string]domain.StockView `json:"stock"`
+	Warehouses map[string]map[string]domain.StockView `json:"warehouses,omitempty"`
+	Loaded     bool                                   `json:"loaded"`
+	Requests   []domain.RequestView                   `json:"requests"`
+	Stock      map[string]domain.StockView            `json:"stock"`
 }
 
 // New routes the dispatcher API and the frontend files.
@@ -59,7 +60,7 @@ func (h *handler) importDataset(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, stateBody{Loaded: true, Requests: st.Requests, Stock: st.Stock})
+	writeJSON(w, http.StatusOK, stateBody{Loaded: true, Requests: st.Requests, Stock: st.Stock, Warehouses: st.Warehouses})
 }
 
 func (h *handler) state(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +69,7 @@ func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, stateBody{Loaded: loaded, Requests: st.Requests, Stock: st.Stock})
+	writeJSON(w, http.StatusOK, stateBody{Loaded: loaded, Requests: st.Requests, Stock: st.Stock, Warehouses: st.Warehouses})
 }
 
 func (h *handler) cancel(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +78,7 @@ func (h *handler) cancel(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, stateBody{Loaded: true, Requests: st.Requests, Stock: st.Stock})
+	writeJSON(w, http.StatusOK, stateBody{Loaded: true, Requests: st.Requests, Stock: st.Stock, Warehouses: st.Warehouses})
 }
 
 func (h *handler) clear(w http.ResponseWriter, r *http.Request) {

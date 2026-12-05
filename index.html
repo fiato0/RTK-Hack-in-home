@@ -12,7 +12,7 @@
 <main id="main" class="workspace-main" data-screen="requests"><div class="prototype-bar"><span class="prototype-label"><span class="status-dot" aria-hidden="true"></span>Сессия</span><span id="session-note">Набор не загружен.</span></div><div class="workspace-top"><div><div class="section-label">Рабочее пространство</div><h1>Монтажные заявки</h1><p class="workspace-description">Всё для подготовки монтажных бригад к выезду.</p></div><div class="toolbar-actions"><a class="action primary" href="import.html">Загрузить JSON</a><button class="action" id="download-json" type="button" disabled title="Недоступно без загруженного набора">Скачать JSON</button><button class="action" id="clear-requests" type="button" disabled title="Недоступно без загруженного набора">Очистить заявки</button></div></div>
 <div class="workspace-grid">
 <section class="panel requests" aria-labelledby="requests-title"><div class="panel-heading"><h2 id="requests-title">Список заявок</h2><span class="muted" id="requests-count">Набор не загружен</span></div>
-<div id="request-filters" hidden>
+<div id="request-filters" class="filter-bar" hidden>
   <label>Статус <select id="status-filter">
     <option value="">Все статусы</option>
     <option value="reserved">Резерв</option>

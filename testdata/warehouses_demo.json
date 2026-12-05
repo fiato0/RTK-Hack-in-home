@@ -1,0 +1,16 @@
+{
+  "warehouses": [
+    {"id": "Север", "stock": {"ONT": 2}},
+    {"id": "Центр", "stock": {"ONT": 3, "CORD": 3}},
+    {"id": "Запад", "stock": {"ONT": 1, "CORD": 1}},
+    {"id": "Юг", "stock": {"CORD": 2, "SPLITTER": 1}}
+  ],
+  "requests": [
+    {"id": "R100", "priority": 1, "warehouse": "Север", "items": {"ONT": 1, "ADAPTER": 1}},
+    {"id": "R101", "priority": 2, "warehouse": "Север", "items": {"ONT": 6}},
+    {"id": "R102", "priority": 3, "warehouse": "Запад", "items": {"ONT": 3}},
+    {"id": "R103", "priority": 1, "warehouse": "Юг", "items": {"CORD": 2, "SPLITTER": 1}},
+    {"id": "R104", "priority": 2, "warehouse": "Север", "items": {"CORD": 4}},
+    {"id": "R105", "priority": 3, "warehouse": "Центр", "items": {"SPLITTER": 1}}
+  ]
+}

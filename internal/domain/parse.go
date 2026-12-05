@@ -34,7 +34,11 @@ func Parse(raw []byte) (Dataset, error) {
 	}
 
 	stockRaw, ok := payload["stock"]
-	if !ok || bytes.Equal(bytes.TrimSpace(stockRaw), []byte("null")) {
+	warehouseRaw, multi := payload["warehouses"]
+	if multi && ok {
+		return Dataset{}, &ValidationError{Reason: "Укажите либо stock, либо warehouses"}
+	}
+	if !multi && (!ok || bytes.Equal(bytes.TrimSpace(stockRaw), []byte("null"))) {
 		return Dataset{}, &ValidationError{Reason: "В файле нет объекта stock с остатками"}
 	}
 	requestsRaw, ok := payload["requests"]
@@ -42,11 +46,19 @@ func Parse(raw []byte) (Dataset, error) {
 		return Dataset{}, &ValidationError{Reason: "В файле нет массива requests с заявками"}
 	}
 
-	stock, stockOrder, err := parseStock(stockRaw)
+	var stock map[string]int
+	var stockOrder []string
+	var warehouses WarehouseStock
+	var err error
+	if multi {
+		warehouses, stock, stockOrder, err = parseWarehouses(warehouseRaw)
+	} else {
+		stock, stockOrder, err = parseStock(stockRaw)
+	}
 	if err != nil {
 		return Dataset{}, err
 	}
-	requests, err := parseRequests(requestsRaw)
+	requests, err := parseRequests(requestsRaw, warehouses)
 	if err != nil {
 		return Dataset{}, err
 	}
@@ -62,7 +74,7 @@ func Parse(raw []byte) (Dataset, error) {
 			return Dataset{}, err
 		}
 	}
-	return Dataset{Stock: stock, StockOrder: stockOrder, Requests: requests, Restore: restore}, nil
+	return Dataset{Warehouses: warehouses, Stock: stock, StockOrder: stockOrder, Requests: requests, Restore: restore}, nil
 }
 
 func parseStock(raw json.RawMessage) (map[string]int, []string, error) {
@@ -151,7 +163,7 @@ func reservedFits(stock map[string]int, requests []InputRequest) error {
 	return nil
 }
 
-func parseRequests(raw json.RawMessage) ([]InputRequest, error) {
+func parseRequests(raw json.RawMessage, warehouses WarehouseStock) ([]InputRequest, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var rows []json.RawMessage
@@ -161,7 +173,7 @@ func parseRequests(raw json.RawMessage) ([]InputRequest, error) {
 	out := make([]InputRequest, 0, len(rows))
 	seen := make(map[string]struct{}, len(rows))
 	for i, row := range rows {
-		req, err := parseRequest(row, i+1)
+		req, err := parseRequest(row, i+1, warehouses)
 		if err != nil {
 			return nil, err
 		}
@@ -174,7 +186,7 @@ func parseRequests(raw json.RawMessage) ([]InputRequest, error) {
 	return out, nil
 }
 
-func parseRequest(raw json.RawMessage, index int) (InputRequest, error) {
+func parseRequest(raw json.RawMessage, index int, warehouses WarehouseStock) (InputRequest, error) {
 	label := fmt.Sprintf("№%d", index)
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -201,7 +213,16 @@ func parseRequest(raw json.RawMessage, index int) (InputRequest, error) {
 	if err != nil {
 		return InputRequest{}, err
 	}
-	return InputRequest{ID: id, Priority: priority, Items: items, ItemOrder: itemOrder, Status: status, HasStatus: hasStatus}, nil
+	var warehouse string
+	if warehouses != nil {
+		if err := json.Unmarshal(obj["warehouse"], &warehouse); err != nil || warehouses[warehouse] == nil {
+			return InputRequest{}, &ValidationError{Reason: "У заявки " + id + " не указан известный склад выдачи"}
+		}
+		if hasStatus {
+			return InputRequest{}, &ValidationError{Reason: "В многоскладском наборе статусы рассчитываются при загрузке"}
+		}
+	}
+	return InputRequest{Warehouse: warehouse, ID: id, Priority: priority, Items: items, ItemOrder: itemOrder, Status: status, HasStatus: hasStatus}, nil
 }
 
 func parseStatus(raw json.RawMessage, id string) (Status, bool, error) {
