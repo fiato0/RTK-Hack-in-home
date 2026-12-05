@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/brands/rostelecom-white.png" alt="Ростелеком" width="300">
+<img src="assets/brands/rostelecom-readme.png" alt="Ростелеком" width="300" height="120">
 &nbsp;&nbsp;&nbsp;&nbsp;
-<img src="assets/brands/stankin.png" alt="МГТУ «СТАНКИН»" width="250">
+<img src="assets/brands/stankin-readme.png" alt="МГТУ «СТАНКИН»" width="300" height="120">
 
 <br><br>
 
