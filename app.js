@@ -1,11 +1,16 @@
-// Общие взаимодействия макетов. Авторизации, API и расчётов здесь нет.
 const dialog = document.getElementById('error-dialog');
+const STATUS = { reserved: 'Резерв', waiting: 'Ожидает', cancelled: 'Отменена' };
+const numberFormat = new Intl.NumberFormat('ru-RU');
+let pendingFile = null;
+let selectedId = '';
+
 function openMessage(title, message, context) {
   document.getElementById('error-title').textContent = title;
   document.getElementById('error-message').textContent = message;
   document.getElementById('error-context').textContent = context;
   dialog.showModal();
 }
+
 document.getElementById('error-preview')?.addEventListener('click', () => {
   openMessage('Не удалось загрузить файл',
     'В файле обнаружена ошибка формата JSON. Проверьте его содержимое и попробуйте загрузить снова.',
@@ -14,35 +19,385 @@ document.getElementById('error-preview')?.addEventListener('click', () => {
 dialog?.querySelectorAll('[data-close-dialog]').forEach(button => {
   button.addEventListener('click', () => dialog.close());
 });
+
+function cell(text) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  return td;
+}
+
+function sortedEntries(record) {
+  return Object.entries(record || {}).sort((a, b) => a[0].localeCompare(b[0], 'ru'));
+}
+
+function formatItems(record) {
+  const parts = sortedEntries(record).map(([code, qty]) => code + ' ' + numberFormat.format(qty));
+  return parts.length ? parts.join(', ') : '—';
+}
+
+function line(code, qty) {
+  const row = document.createElement('div');
+  row.className = 'detail-line';
+  const name = document.createElement('span');
+  name.textContent = code;
+  const value = document.createElement('strong');
+  value.textContent = numberFormat.format(qty);
+  row.append(name, value);
+  return row;
+}
+
+async function fetchState() {
+  try {
+    const response = await fetch('/api/state');
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data || typeof data.loaded !== 'boolean') return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function renderRequests(state) {
+  const requests = state.requests || [];
+  const count = document.getElementById('requests-count');
+  const body = document.getElementById('requests-body');
+  const caption = document.getElementById('requests-caption');
+  const note = document.getElementById('session-note');
+  const download = document.getElementById('download-json');
+  const clear = document.getElementById('clear-requests');
+  note.textContent = 'Набор загружен. Резерв посчитан на сервере.';
+  download.disabled = false;
+  if (clear) clear.disabled = false;
+  count.textContent = requests.length + ' ' + requestWord(requests.length);
+  caption.textContent = 'Монтажные заявки и состояние резервов.';
+  body.replaceChildren();
+  if (!requests.length) {
+    const row = document.createElement('tr');
+    const holder = document.createElement('td');
+    holder.colSpan = 4;
+    holder.textContent = 'В наборе нет заявок.';
+    row.append(holder);
+    body.append(row);
+    renderFreeStock(state.stock);
+    renderDetails(null);
+    return;
+  }
+  if (!requests.some(request => request.id === selectedId)) {
+    selectedId = (requests.find(request => request.status === 'waiting') || requests[0]).id;
+  }
+  for (const request of requests) {
+    const row = document.createElement('tr');
+    row.className = 'request-row' + (request.id === selectedId ? ' is-selected' : '');
+    row.tabIndex = 0;
+    row.setAttribute('aria-selected', request.id === selectedId ? 'true' : 'false');
+    row.append(
+      cell(request.id),
+      cell(String(request.priority)),
+      cell(STATUS[request.status] || request.status),
+      cell(formatItems(request.items))
+    );
+    const select = () => {
+      selectedId = request.id;
+      renderRequests(state);
+    };
+    row.addEventListener('click', select);
+    row.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        select();
+      }
+    });
+    body.append(row);
+  }
+  renderFreeStock(state.stock);
+  renderDetails(requests.find(request => request.id === selectedId));
+}
+
+function renderFreeStock(stock) {
+  const host = document.getElementById('free-stock-body');
+  host.replaceChildren();
+  const entries = sortedEntries(stock);
+  if (!entries.length) {
+    host.append(emptyAside('Свободных остатков нет', 'В загруженном наборе нет кодов материалов.'));
+    return;
+  }
+  for (const [code, row] of entries) {
+    host.append(line(code, row.free));
+  }
+  const link = document.createElement('a');
+  link.className = 'text-link';
+  link.href = 'inventory.html';
+  link.textContent = 'Все материалы';
+  link.style.margin = '8px 24px 16px';
+  host.append(link);
+}
+
+function renderDetails(request) {
+  const host = document.getElementById('request-details-body');
+  host.replaceChildren();
+  if (!request) {
+    host.append(emptyAside('Заявка не выбрана', 'Выберите строку в списке.'));
+    return;
+  }
+  const pad = document.createElement('div');
+  pad.className = 'detail-pad';
+  const title = document.createElement('h3');
+  title.textContent = request.id;
+  const summary = document.createElement('p');
+  summary.textContent = 'Приоритет ' + request.priority + ' · ' + (STATUS[request.status] || request.status);
+  pad.append(title, summary);
+  pad.append(sectionLabel('Состав'));
+  host.append(pad);
+  for (const [code, qty] of sortedEntries(request.items)) host.append(line(code, qty));
+  if (request.status === 'waiting') {
+    const deficitPad = document.createElement('div');
+    deficitPad.className = 'detail-pad';
+    deficitPad.append(sectionLabel('Не хватает'));
+    host.append(deficitPad);
+    const deficit = sortedEntries(request.deficit);
+    if (!deficit.length) {
+      const none = document.createElement('p');
+      none.className = 'detail-pad';
+      none.textContent = 'Дефицит не указан.';
+      host.append(none);
+    }
+    for (const [code, qty] of deficit) host.append(line(code, qty));
+  }
+  if (request.status === 'reserved') {
+    const actions = document.createElement('div');
+    actions.className = 'detail-pad';
+    const button = document.createElement('button');
+    button.className = 'action';
+    button.type = 'button';
+    button.textContent = 'Отменить резерв';
+    button.addEventListener('click', () => cancelReserve(request.id, button));
+    actions.append(button);
+    host.append(actions);
+  }
+}
+
+function sectionLabel(text) {
+  const label = document.createElement('div');
+  label.className = 'section-label';
+  label.textContent = text;
+  return label;
+}
+
+function emptyAside(title, text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'compact-empty';
+  const heading = document.createElement('p');
+  heading.textContent = title;
+  const note = document.createElement('span');
+  note.textContent = text;
+  wrap.append(heading, note);
+  return wrap;
+}
+
+function renderInventory(state) {
+  const entries = sortedEntries(state.stock);
+  document.getElementById('session-note').textContent = 'Набор загружен. Остатки приходят с сервера.';
+  document.getElementById('materials-count').textContent = entries.length + ' ' + materialWord(entries.length);
+  document.getElementById('materials-caption').textContent = 'Складские материалы: всего, в резерве и свободно.';
+  const note = document.getElementById('inventory-note');
+  if (note) note.textContent = 'В резерве — уже обещанное бригадам. Свободно можно выдать следующей заявке.';
+  const body = document.getElementById('materials-body');
+  body.replaceChildren();
+  if (!entries.length) {
+    const row = document.createElement('tr');
+    const holder = document.createElement('td');
+    holder.colSpan = 5;
+    holder.textContent = 'В наборе нет материалов.';
+    row.append(holder);
+    body.append(row);
+    return;
+  }
+  for (const [code, row] of entries) {
+    const tr = document.createElement('tr');
+    tr.className = 'material-row';
+    tr.append(cell(code), cell(code), cell(numberFormat.format(row.total)), cell(numberFormat.format(row.reserved)), cell(numberFormat.format(row.free)));
+    body.append(tr);
+  }
+}
+
+function renderImportNote(state) {
+  if (!state.loaded) return;
+  document.getElementById('session-note').textContent = 'Уже есть рабочий набор. Ошибочный файл его не заменит.';
+}
+
+const operationKind = { import: 'Загрузка', cancel: 'Отмена резерва', clear: 'Очистка' };
+const operationTime = new Intl.DateTimeFormat('ru-RU', {
+  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
+});
+
+async function renderHistory() {
+  const list = document.getElementById('history-list');
+  const count = document.getElementById('history-count');
+  if (!list) return;
+  let operations = [];
+  try {
+    const response = await fetch('/api/history');
+    if (response.ok) {
+      const data = await response.json();
+      operations = data.operations || [];
+    }
+  } catch {
+    operations = [];
+  }
+  count.textContent = operations.length ? operations.length + ' ' + operationWord(operations.length) : 'Операций нет';
+  list.replaceChildren();
+  if (!operations.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    const marker = document.createElement('span');
+    marker.className = 'empty-marker';
+    marker.textContent = '—';
+    const title = document.createElement('h3');
+    title.textContent = 'Операций пока нет';
+    const text = document.createElement('p');
+    text.textContent = 'После загрузки файла, отмены резерва или очистки здесь появится запись.';
+    empty.append(marker, title, text);
+    list.append(empty);
+    return;
+  }
+  for (const operation of operations) {
+    const row = document.createElement('article');
+    row.className = 'operation';
+    const time = document.createElement('time');
+    time.dateTime = operation.at;
+    time.textContent = operationTime.format(new Date(operation.at));
+    const body = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = operationKind[operation.kind] || operation.kind;
+    if (operation.requestId) title.textContent += ' · ' + operation.requestId;
+    const result = document.createElement('p');
+    result.textContent = operation.result;
+    body.append(title, result);
+    row.append(time, body);
+    list.append(row);
+  }
+}
+
+function operationWord(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'операция';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'операции';
+  return 'операций';
+}
+
+async function refresh() {
+  const screen = document.querySelector('[data-screen]')?.dataset.screen;
+  if (!screen) return;
+  if (screen === 'history') {
+    await renderHistory();
+    return;
+  }
+  const state = await fetchState();
+  if (!state?.loaded) return;
+  if (screen === 'requests') renderRequests(state);
+  if (screen === 'inventory') renderInventory(state);
+  if (screen === 'import') renderImportNote(state);
+}
+
+async function cancelReserve(id, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/requests/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      openMessage('Не удалось отменить резерв', data.error || 'Повторите действие.', 'Другие резервы не изменены.');
+      button.disabled = false;
+      return;
+    }
+    renderRequests(data);
+  } catch {
+    openMessage('Нет связи с сервером', 'Не удалось отменить резерв. Проверьте, что приложение открыто через сервер.', 'Данные на экране не изменены.');
+    button.disabled = false;
+  }
+}
+
 const fileInput = document.getElementById('dataset-file');
 const selectedFile = document.getElementById('selected-file');
 const uploadStatus = document.getElementById('upload-status');
+const startImport = document.getElementById('start-import');
+
 function previewFile(file) {
   if (!file.name.toLowerCase().endsWith('.json')) {
-    openMessage('Нужен файл JSON', 'Выберите файл с расширением .json. Проверка содержимого появится после подключения обработки.', 'Предыдущий выбор файла сохранён. Данные не изменены.');
+    openMessage('Нужен файл JSON', 'Выберите файл с расширением .json.', 'Предыдущий выбор файла сохранён. Данные не изменены.');
     return;
   }
+  pendingFile = file;
   document.getElementById('selected-name').textContent = file.name;
-  document.getElementById('selected-size').textContent = new Intl.NumberFormat('ru-RU').format(file.size) + ' байт';
+  document.getElementById('selected-size').textContent = numberFormat.format(file.size) + ' байт';
   selectedFile.hidden = false;
-  uploadStatus.textContent = 'Содержимое не проверено. Данные не импортированы.';
+  uploadStatus.textContent = 'Файл выбран и ещё не загружен.';
+  startImport.disabled = false;
 }
-document.getElementById('choose-file')?.addEventListener('click', () => fileInput.click());
+
 fileInput?.addEventListener('change', () => {
   if (fileInput.files[0]) previewFile(fileInput.files[0]);
   fileInput.value = '';
 });
+document.getElementById('choose-file')?.addEventListener('click', () => fileInput.click());
 document.getElementById('remove-file')?.addEventListener('click', () => {
+  pendingFile = null;
   fileInput.value = '';
   selectedFile.hidden = true;
   document.getElementById('selected-name').textContent = '';
   document.getElementById('selected-size').textContent = '';
   uploadStatus.textContent = 'Файл ещё не выбран.';
+  startImport.disabled = true;
   document.getElementById('choose-file').focus();
 });
+document.getElementById('download-json')?.addEventListener('click', () => {
+  window.location.href = '/api/export';
+});
+document.getElementById('clear-requests')?.addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/clear', { method: 'POST' });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      openMessage('Не удалось очистить заявки', data.error || 'Повторите действие.', 'Текущий набор не изменён.');
+      button.disabled = false;
+      return;
+    }
+    window.location.href = 'index.html';
+  } catch {
+    openMessage('Нет связи с сервером', 'Не удалось очистить заявки.', 'Текущий набор не изменён.');
+    button.disabled = false;
+  }
+});
+startImport?.addEventListener('click', async () => {
+  if (!pendingFile) return;
+  startImport.disabled = true;
+  uploadStatus.textContent = 'Проверяем файл и считаем резерв…';
+  try {
+    const response = await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: await pendingFile.text()
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      openMessage('Не удалось загрузить файл', data.error || 'Проверьте содержимое и попробуйте снова.', 'Предыдущий набор сохранён. Данные не изменены.');
+      uploadStatus.textContent = 'Файл выбран и ещё не загружен.';
+      startImport.disabled = false;
+      return;
+    }
+    window.location.href = 'index.html';
+  } catch {
+    openMessage('Нет связи с сервером', 'Запустите приложение через go run ./cmd/server и откройте его адрес.', 'Файл не отправлен. Данные не изменены.');
+    uploadStatus.textContent = 'Файл выбран и ещё не загружен.';
+    startImport.disabled = false;
+  }
+});
+
 const dropZone = document.getElementById('drop-zone');
 if (dropZone) {
-  // Prevent a dropped file from replacing the prototype page in the browser.
   for (const type of ['dragover', 'drop']) {
     window.addEventListener(type, event => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
@@ -61,9 +416,27 @@ if (dropZone) {
     const files = event.dataTransfer?.files;
     if (!files?.length) return;
     if (files.length !== 1) {
-      openMessage('Выберите один файл', 'Для предварительного просмотра нужен один файл JSON.', 'Предыдущий выбор файла сохранён.');
+      openMessage('Выберите один файл', 'Для загрузки нужен один файл JSON.', 'Предыдущий выбор файла сохранён.');
       return;
     }
     previewFile(files[0]);
   });
 }
+
+function requestWord(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'заявка';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'заявки';
+  return 'заявок';
+}
+
+function materialWord(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'материал';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'материала';
+  return 'материалов';
+}
+
+refresh();
