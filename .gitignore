@@ -4,5 +4,3 @@ playwright-report/
 .DS_Store
 /server
 /bin/
-/backend/server
-/backend/server.exe

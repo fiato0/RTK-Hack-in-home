@@ -12,7 +12,7 @@ import (
 
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
-	web := flag.String("web", "../frontend", "directory with the frontend files")
+	web := flag.String("web", ".", "directory with the frontend files")
 	flag.Parse()
 
 	server := &http.Server{
