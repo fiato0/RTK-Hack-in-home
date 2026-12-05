@@ -18,7 +18,9 @@ func TestParseRejectsBrokenFiles(t *testing.T) {
 		{name: "no stock", raw: `{"requests":[]}`, want: "нет объекта stock"},
 		{name: "negative", raw: `{"stock":{"CORD":-1},"requests":[]}`, want: "не может быть отрицательным"},
 		{name: "float", raw: `{"stock":{"CORD":1.5},"requests":[]}`, want: "целым числом"},
-		{name: "duplicate", raw: `{"stock":{},"requests":[{"id":"R1","priority":1,"items":{}},{"id":"R1","priority":1,"items":{}}]}`, want: "Повторяющийся идентификатор"},
+		{name: "duplicate", raw: `{"stock":{"A":1},"requests":[{"id":"R1","priority":1,"items":{"A":1}},{"id":"R1","priority":1,"items":{"A":1}}]}`, want: "Повторяющийся идентификатор"},
+		{name: "empty items", raw: `{"stock":{"A":1},"requests":[{"id":"R1","priority":1,"items":{}}]}`, want: "не указан состав"},
+		{name: "partial status", raw: `{"stock":{"A":2},"requests":[{"id":"R1","priority":1,"status":"waiting","items":{"A":1}},{"id":"R2","priority":1,"items":{"A":1}}]}`, want: "у каждой заявки или ни у одной"},
 		{name: "priority", raw: `{"stock":{},"requests":[{"id":"R1","priority":0,"items":{}}]}`, want: "больше нуля"},
 		{name: "qty", raw: `{"stock":{"CORD":1},"requests":[{"id":"R1","priority":1,"items":{"CORD":0}}]}`, want: "больше нуля"},
 	}
@@ -64,6 +66,14 @@ func TestParseRestoresExportedStatuses(t *testing.T) {
 	view := NewSnapshot(ds).View()
 	assertStatus(t, view, "R1", StatusCancelled)
 	assertStock(t, view, "CORD", 2, 0, 2)
+}
+
+func TestParseAllowsLeadingBOM(t *testing.T) {
+	raw := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"stock":{"A":1},"requests":[]}`)...)
+	ds, err := Parse(raw)
+	if err != nil || ds.Stock["A"] != 1 {
+		t.Fatal(err, ds.Stock)
+	}
 }
 
 func TestParseAcceptsEmptyRequestList(t *testing.T) {

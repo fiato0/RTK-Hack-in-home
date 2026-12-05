@@ -72,12 +72,8 @@ func joinIDs(ids []string) string {
 }
 
 func countRequests(n int) string {
-	mod10 := n % 10
-	mod100 := n % 100
 	word := "заявок"
-	if mod10 == 1 && mod100 != 11 {
-		word = "заявка"
-	} else if mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) {
+	if mod10, mod100 := n%10, n%100; mod10 == 1 && mod100 != 11 {
 		word = "заявки"
 	}
 	return strconv.Itoa(n) + " " + word

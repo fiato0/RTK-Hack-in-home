@@ -7,11 +7,11 @@ let pendingFile = null;
 let selectedId = '';
 
 function openMessage(title, message, context) {
-  if (signal.aborted) return;
+  if (signal.aborted || !dialog) return;
   document.getElementById('error-title').textContent = title;
   document.getElementById('error-message').textContent = message;
   document.getElementById('error-context').textContent = context;
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 
 dialog?.querySelectorAll('[data-close-dialog]').forEach(button => {
@@ -346,6 +346,9 @@ async function renderHistory() {
     operations = [];
   }
   if (signal.aborted) return;
+  const historyStamp = JSON.stringify(operations);
+  if (historyStamp === screenStamp) return;
+  screenStamp = historyStamp;
   count.textContent = operations.length ? operations.length + ' ' + operationWord(operations.length) : 'Операций нет';
   list.replaceChildren();
   if (!operations.length) {
@@ -388,6 +391,113 @@ function operationWord(count) {
   return 'операций';
 }
 
+let screenStamp = '';
+
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === 'object') {
+    return Object.keys(value).sort().reduce((out, key) => {
+      out[key] = stable(value[key]);
+      return out;
+    }, {});
+  }
+  return value;
+}
+
+function stateStamp(state) {
+  if (!state?.loaded) return 'empty';
+  return JSON.stringify(stable([state.requests, state.stock, state.warehouses || null]));
+}
+
+function emptyRow(colSpan, title, text, href, linkText) {
+  const row = document.createElement('tr');
+  const holder = document.createElement('td');
+  holder.colSpan = colSpan;
+  const wrap = document.createElement('div');
+  wrap.className = 'empty-state';
+  const marker = document.createElement('span');
+  marker.className = 'empty-marker';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.textContent = '—';
+  const heading = document.createElement('h3');
+  heading.textContent = title;
+  const paragraph = document.createElement('p');
+  paragraph.textContent = text;
+  wrap.append(marker, heading, paragraph);
+  if (href) {
+    const link = document.createElement('a');
+    link.className = 'text-link';
+    link.href = href;
+    link.textContent = linkText;
+    wrap.append(link);
+  }
+  holder.append(wrap);
+  row.append(holder);
+  return row;
+}
+
+function showUnloaded() {
+  selectedId = '';
+  const screen = document.querySelector('[data-screen]')?.dataset.screen;
+  const note = document.getElementById('session-note');
+  if (screen === 'requests') {
+    if (note) note.textContent = 'Набор не загружен.';
+    const download = document.getElementById('download-json');
+    const clear = document.getElementById('clear-requests');
+    if (download) download.disabled = true;
+    if (clear) clear.disabled = true;
+    const filters = document.getElementById('request-filters');
+    if (filters) filters.hidden = true;
+    const count = document.getElementById('requests-count');
+    if (count) count.textContent = 'Набор не загружен';
+    const caption = document.getElementById('requests-caption');
+    if (caption) caption.textContent = 'Монтажные заявки. Данные не загружены.';
+    const body = document.getElementById('requests-body');
+    if (body) {
+      body.replaceChildren(emptyRow(4, 'Пока нет заявок',
+        'После загрузки файла здесь появятся заявки, их приоритеты и состояние резервов.',
+        'import.html', 'Перейти к загрузке файла'));
+    }
+    const stock = document.getElementById('free-stock-body');
+    if (stock) {
+      stock.replaceChildren();
+      stock.append(emptyAside('Остатки ещё не загружены', 'Здесь будут коды материалов и доступные количества.'));
+    }
+    const details = document.getElementById('request-details-body');
+    if (details) details.replaceChildren(emptyAside('Заявка не выбрана', 'Здесь появятся состав заявки, дефицит и действие отмены резерва.'));
+  }
+  if (screen === 'inventory') {
+    if (note) note.textContent = 'Набор не загружен.';
+    const filters = document.getElementById('inventory-filters');
+    if (filters) filters.hidden = true;
+    const count = document.getElementById('materials-count');
+    if (count) count.textContent = 'Набор не загружен';
+    const table = document.querySelector('[data-screen="inventory"] table');
+    if (table) {
+      table.classList.remove('has-warehouses');
+      const head = table.tHead?.rows[0];
+      if (head) {
+        head.replaceChildren();
+        for (const label of ['Материал', 'Всего', 'В резерве', 'Свободно']) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.textContent = label;
+          head.append(th);
+        }
+      }
+    }
+    const body = document.getElementById('materials-body');
+    if (body) {
+      body.replaceChildren(emptyRow(4, 'Материалы ещё не загружены',
+        'Здесь будут общие остатки, действующие резервы и свободное количество по каждой позиции.',
+        'import.html', 'Перейти к загрузке файла'));
+    }
+    const pageNote = document.getElementById('inventory-note');
+    if (pageNote) pageNote.textContent = 'Пока набор не загружен, нули здесь не показываются: пустой экран не означает пустой склад.';
+  }
+  if (screen === 'import' && note) note.textContent = 'Выберите JSON и запустите обработку.';
+}
+
 async function refresh() {
   const screen = document.querySelector('[data-screen]')?.dataset.screen;
   if (!screen) return;
@@ -396,7 +506,14 @@ async function refresh() {
     return;
   }
   const state = await fetchState();
-  if (signal.aborted || !state?.loaded) return;
+  if (signal.aborted || !state) return;
+  const stamp = stateStamp(state);
+  if (stamp === screenStamp) return;
+  screenStamp = stamp;
+  if (!state.loaded) {
+    showUnloaded();
+    return;
+  }
   if (screen === 'requests') showRequestState(state);
   if (screen === 'inventory') renderInventory(state);
   if (screen === 'import') renderImportNote(state);
@@ -407,13 +524,25 @@ async function cancelReserve(id, button) {
   try {
     const response = await fetch('/api/requests/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
     const data = await response.json().catch(() => ({}));
+    if (signal.aborted) return;
     if (!response.ok) {
-      openMessage('Не удалось отменить резерв', data.error || 'Повторите действие.', 'Другие резервы не изменены.');
-      button.disabled = false;
+      const gone = response.status === 404;
+      openMessage('Не удалось отменить резерв', data.error || 'Повторите действие.',
+        gone ? 'Список на экране устарел и сейчас обновится.' : 'Другие резервы не изменены.');
+      if (gone) {
+        screenStamp = '';
+        showUnloaded();
+      } else {
+        button.disabled = false;
+        screenStamp = '';
+        refresh();
+      }
       return;
     }
+    screenStamp = stateStamp(data);
     showRequestState(data);
   } catch {
+    if (signal.aborted) return;
     openMessage('Нет связи с сервером', 'Не удалось отменить резерв. Проверьте, что приложение открыто через сервер.', 'Данные на экране не изменены.');
     button.disabled = false;
   }
@@ -452,14 +581,44 @@ document.getElementById('remove-file')?.addEventListener('click', () => {
   startImport.disabled = true;
   document.getElementById('choose-file').focus();
 });
-document.getElementById('download-json')?.addEventListener('click', () => {
-  window.location.href = '/api/export';
+document.getElementById('download-json')?.addEventListener('click', async () => {
+  const button = document.getElementById('download-json');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/export');
+    if (signal.aborted) return;
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      openMessage('Не удалось скачать JSON', data.error || 'Повторите действие.', 'Файл не сохранён.');
+      if (response.status === 404) {
+        screenStamp = '';
+        showUnloaded();
+      } else button.disabled = false;
+      return;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'result.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    button.disabled = false;
+  } catch {
+    if (signal.aborted) return;
+    openMessage('Нет связи с сервером', 'Не удалось скачать JSON.', 'Файл не сохранён.');
+    button.disabled = false;
+  }
 });
 document.getElementById('clear-requests')?.addEventListener('click', async event => {
   const button = event.currentTarget;
+  if (!window.confirm('Очистить список заявок? Текущий набор будет удалён из этой сессии.')) return;
   button.disabled = true;
   try {
     const response = await fetch('/api/clear', { method: 'POST' });
+    if (signal.aborted) return;
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       openMessage('Не удалось очистить заявки', data.error || 'Повторите действие.', 'Текущий набор не изменён.');
@@ -468,6 +627,7 @@ document.getElementById('clear-requests')?.addEventListener('click', async event
     }
     if (!signal.aborted) navigateTo(new URL('index.html', location.href));
   } catch {
+    if (signal.aborted) return;
     openMessage('Нет связи с сервером', 'Не удалось очистить заявки.', 'Текущий набор не изменён.');
     button.disabled = false;
   }
@@ -491,6 +651,7 @@ startImport?.addEventListener('click', async () => {
     }
     if (!signal.aborted) navigateTo(new URL('index.html', location.href));
   } catch {
+    if (signal.aborted) return;
     openMessage('Нет связи с сервером', 'Запустите приложение через go run ./cmd/server и откройте его адрес.', 'Файл не отправлен. Данные не изменены.');
     uploadStatus.textContent = 'Файл выбран и ещё не загружен.';
     startImport.disabled = false;
@@ -540,6 +701,14 @@ function materialWord(count) {
   return 'материалов';
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refresh();
+}, { signal });
+window.addEventListener('focus', () => refresh(), { signal });
+const watch = setInterval(() => {
+  if (document.visibilityState === 'visible') refresh();
+}, 2000);
+signal.addEventListener('abort', () => clearInterval(watch));
 refresh();
 }
 

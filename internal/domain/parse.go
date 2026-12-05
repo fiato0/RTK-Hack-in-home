@@ -15,7 +15,8 @@ import (
 // Unknown top-level fields are ignored so a later file format can grow
 // without breaking the current importer.
 func Parse(raw []byte) (Dataset, error) {
-	trimmed := bytes.TrimSpace(raw)
+	trimmed := bytes.TrimPrefix(bytes.TrimSpace(raw), []byte{0xEF, 0xBB, 0xBF})
+	trimmed = bytes.TrimSpace(trimmed)
 	if len(trimmed) == 0 {
 		return Dataset{}, &ValidationError{Reason: "Файл пуст"}
 	}
@@ -62,13 +63,16 @@ func Parse(raw []byte) (Dataset, error) {
 	if err != nil {
 		return Dataset{}, err
 	}
-	restore := len(requests) > 0
+	withStatus := 0
 	for _, req := range requests {
-		if !req.HasStatus {
-			restore = false
-			break
+		if req.HasStatus {
+			withStatus++
 		}
 	}
+	if withStatus > 0 && withStatus < len(requests) {
+		return Dataset{}, &ValidationError{Reason: "Статус должен быть указан у каждой заявки или ни у одной"}
+	}
+	restore := withStatus > 0
 	if restore {
 		if err := reservedFits(stock, requests); err != nil {
 			return Dataset{}, err
@@ -303,6 +307,9 @@ func parseItems(raw json.RawMessage, id string) (map[string]int, []string, error
 	}
 	if _, err := dec.Token(); err != nil {
 		return nil, nil, &ValidationError{Reason: "Состав заявки " + id + " должен быть объектом код → количество"}
+	}
+	if len(out) == 0 {
+		return nil, nil, &ValidationError{Reason: "У заявки " + id + " не указан состав items"}
 	}
 	return out, order, nil
 }
