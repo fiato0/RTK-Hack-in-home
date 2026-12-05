@@ -1,3 +1,5 @@
+function initializeScreen(signal) {
+const fetch = (url, options = {}) => window.fetch(url, { ...options, signal });
 const dialog = document.getElementById('error-dialog');
 const STATUS = { reserved: 'Резерв', waiting: 'Ожидает', cancelled: 'Отменена' };
 const numberFormat = new Intl.NumberFormat('ru-RU');
@@ -5,17 +7,13 @@ let pendingFile = null;
 let selectedId = '';
 
 function openMessage(title, message, context) {
+  if (signal.aborted) return;
   document.getElementById('error-title').textContent = title;
   document.getElementById('error-message').textContent = message;
   document.getElementById('error-context').textContent = context;
   dialog.showModal();
 }
 
-document.getElementById('error-preview')?.addEventListener('click', () => {
-  openMessage('Не удалось загрузить файл',
-    'В файле обнаружена ошибка формата JSON. Проверьте его содержимое и попробуйте загрузить снова.',
-    'Пример сообщения, не реальная ошибка. Рабочие данные не изменены.');
-});
 dialog?.querySelectorAll('[data-close-dialog]').forEach(button => {
   button.addEventListener('click', () => dialog.close());
 });
@@ -310,6 +308,7 @@ async function renderHistory() {
   } catch {
     operations = [];
   }
+  if (signal.aborted) return;
   count.textContent = operations.length ? operations.length + ' ' + operationWord(operations.length) : 'Операций нет';
   list.replaceChildren();
   if (!operations.length) {
@@ -360,7 +359,7 @@ async function refresh() {
     return;
   }
   const state = await fetchState();
-  if (!state?.loaded) return;
+  if (signal.aborted || !state?.loaded) return;
   if (screen === 'requests') showRequestState(state);
   if (screen === 'inventory') renderInventory(state);
   if (screen === 'import') renderImportNote(state);
@@ -430,7 +429,7 @@ document.getElementById('clear-requests')?.addEventListener('click', async event
       button.disabled = false;
       return;
     }
-    window.location.href = 'index.html';
+    if (!signal.aborted) navigateTo(new URL('index.html', location.href));
   } catch {
     openMessage('Нет связи с сервером', 'Не удалось очистить заявки.', 'Текущий набор не изменён.');
     button.disabled = false;
@@ -453,7 +452,7 @@ startImport?.addEventListener('click', async () => {
       startImport.disabled = false;
       return;
     }
-    window.location.href = 'index.html';
+    if (!signal.aborted) navigateTo(new URL('index.html', location.href));
   } catch {
     openMessage('Нет связи с сервером', 'Запустите приложение через go run ./cmd/server и откройте его адрес.', 'Файл не отправлен. Данные не изменены.');
     uploadStatus.textContent = 'Файл выбран и ещё не загружен.';
@@ -466,7 +465,7 @@ if (dropZone) {
   for (const type of ['dragover', 'drop']) {
     window.addEventListener(type, event => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
-    });
+    }, { signal });
   }
   for (const type of ['dragenter', 'dragover']) {
     dropZone.addEventListener(type, event => {
@@ -505,3 +504,94 @@ function materialWord(count) {
 }
 
 refresh();
+}
+
+// Keep the shell and logo ribbon mounted while replacing screen content.
+const nav = document.querySelector('.app-nav');
+const indicator = document.createElement('span');
+indicator.className = 'nav-indicator is-positioning';
+indicator.setAttribute('aria-hidden', 'true');
+nav?.prepend(indicator);
+nav?.classList.add('is-enhanced');
+const navigationStatus = document.createElement('span');
+navigationStatus.className = 'sr-only';
+navigationStatus.setAttribute('role', 'status');
+nav?.after(navigationStatus);
+let screenController = new AbortController();
+let navigationController;
+let visibleURL = new URL(location.href);
+
+function positionIndicator() {
+  const active = nav?.querySelector('[aria-current="page"]');
+  indicator.style.opacity = active ? '1' : '0';
+  if (!active) return;
+  indicator.style.width = active.offsetWidth + 'px';
+  indicator.style.height = active.offsetHeight + 'px';
+  indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+}
+
+function updateNavigation(url) {
+  const path = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
+  nav?.querySelectorAll('a').forEach(link => {
+    if (new URL(link.href).pathname === path) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  positionIndicator();
+}
+
+async function navigateTo(url, { fromHistory = false } = {}) {
+  navigationController?.abort();
+  const controller = new AbortController();
+  navigationController = controller;
+  updateNavigation(url);
+  document.querySelector('main')?.setAttribute('aria-busy', 'true');
+  navigationStatus.textContent = '';
+  try {
+    const response = await window.fetch(url.href, { signal: controller.signal });
+    if (!response.ok) throw new Error('Screen unavailable');
+    const next = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const main = next.querySelector('main');
+    const dialog = next.querySelector('#error-dialog');
+    if (!main || !next.querySelector('.app-nav') || !dialog) throw new Error('Invalid screen');
+    if (controller.signal.aborted) return;
+    const focusContent = document.querySelector('main')?.contains(document.activeElement);
+    screenController.abort();
+    document.querySelector('main').replaceWith(main);
+    document.querySelector('#error-dialog')?.replaceWith(dialog);
+    document.title = next.title;
+    if (!fromHistory) history.pushState(null, '', url.href);
+    visibleURL = new URL(url.href);
+    screenController = new AbortController();
+    initializeScreen(screenController.signal);
+    updateNavigation(url);
+    navigationStatus.textContent = main.querySelector('h1')?.textContent || '';
+    if (focusContent) {
+      main.tabIndex = -1;
+      main.focus({ preventScroll: true });
+    }
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    updateNavigation(visibleURL);
+    document.querySelector('main')?.removeAttribute('aria-busy');
+    navigationStatus.textContent = 'Не удалось открыть раздел. Проверьте соединение и попробуйте ещё раз.';
+    if (fromHistory) history.replaceState(null, '', visibleURL.href);
+  }
+}
+
+const screenPaths = new Set(['index.html', 'inventory.html', 'history.html', 'help.html', 'import.html']);
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href]');
+  if (!nav || !link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+  const url = new URL(link.href);
+  const screen = url.pathname.split('/').pop() || 'index.html';
+  if (location.protocol === 'file:' || url.origin !== location.origin || url.hash || !screenPaths.has(screen)) return;
+  event.preventDefault();
+  if (url.href === visibleURL.href && !navigationController?.signal.aborted && !document.querySelector('main')?.hasAttribute('aria-busy')) return;
+  navigateTo(url);
+});
+window.addEventListener('popstate', () => navigateTo(new URL(location.href), { fromHistory: true }));
+if (nav) new ResizeObserver(positionIndicator).observe(nav);
+initializeScreen(screenController.signal);
+positionIndicator();
+requestAnimationFrame(() => { indicator.classList.remove('is-positioning'); });
+document.fonts.ready.then(positionIndicator);

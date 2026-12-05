@@ -11,12 +11,12 @@ test('фильтры заявок работают вместе и сбрасы�
   await page.goto('/');
   const rows = page.locator('#requests-body .request-row');
   await expect(rows).toHaveCount(4);
-  await page.getByLabel('Материал', { exact: true }).selectOption('ADAPTER');
+  await page.locator('#material-filter').selectOption('ADAPTER');
   await expect(rows).toHaveCount(3);
-  await page.getByLabel('Статус', { exact: true }).selectOption('waiting');
+  await page.locator('#status-filter').selectOption('waiting');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('R102');
-  await page.getByLabel('Статус', { exact: true }).selectOption('cancelled');
+  await page.locator('#status-filter').selectOption('cancelled');
   await expect(rows).toHaveCount(0);
   await expect(page.locator('#requests-count')).toHaveText('Показано 0 из 4');
   await page.getByRole('button', { name: 'Сбросить фильтры' }).click();

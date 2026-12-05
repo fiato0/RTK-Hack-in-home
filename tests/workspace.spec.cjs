@@ -24,26 +24,30 @@ test('standalone error page offers a working return path', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Монтажные заявки' })).toBeVisible();
 });
 
-test('sample error closes by Escape, close button and confirmation, restoring focus', async ({ page }) => {
-  await page.goto('/');
-  const trigger = page.getByRole('button', { name: 'Пример ошибки' });
-  const dialog = page.getByRole('dialog', { name: 'Не удалось загрузить файл' });
-  await trigger.click();
-  await expect(dialog).toContainText('Пример сообщения, не реальная ошибка');
+test('real file error closes by Escape, close button and confirmation, restoring focus', async ({ page }) => {
+  await page.goto('/import.html');
+  const trigger = page.getByRole('button', { name: 'Выбрать файл', exact: true });
+  const showError = async () => {
+    await trigger.focus();
+    await page.locator('#dataset-file').setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not json') });
+  };
+  const dialog = page.getByRole('dialog', { name: 'Нужен файл JSON' });
+  await showError();
+  await expect(dialog).toContainText('Выберите файл с расширением .json.');
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
-  await trigger.click();
+  await showError();
   await page.getByRole('button', { name: 'Закрыть окно' }).click();
   await expect(dialog).not.toBeVisible();
-  await trigger.click();
+  await showError();
   await page.getByRole('button', { name: 'Понятно', exact: true }).click();
   await expect(dialog).not.toBeVisible();
 });
 
 test('legacy workspace address redirects to the new entry', async ({ page }) => {
   await page.goto('/workspace.html');
-  await expect(page).toHaveURL(/index\.html$/);
+  await expect(page).toHaveURL(/\/(?:index\.html)?$/);
   await expect(page.getByRole('heading', { name: 'Монтажные заявки' })).toBeVisible();
 });
 

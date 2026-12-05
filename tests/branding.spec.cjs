@@ -34,6 +34,5 @@ test('keeps RT-style control and card radii with normal heading spacing', async 
   expect(await page.locator('.action').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('12px');
   expect(await page.locator('.panel').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('24px');
   expect(await page.locator('h1').evaluate(el => getComputedStyle(el).letterSpacing)).toBe('normal');
-  await page.getByRole('button', { name: 'Пример ошибки' }).click();
-  expect(await page.getByRole('dialog').evaluate(el => getComputedStyle(el).borderRadius)).toBe('24px');
+  expect(await page.locator('#error-dialog').evaluate(el => getComputedStyle(el).borderRadius)).toBe('24px');
 });
