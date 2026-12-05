@@ -6,6 +6,9 @@
 :root { color-scheme: light; --rt-purple: #7700ff; --rt-orange: #ff4f12; --ink: #101828; --muted: #606777; --line: #e3e8ec; --paper: #fff; --radius-control: 12px; --radius-card: 24px; --radius-hero: 32px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+#request-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 12px 20px; }
+#request-filters label { display: grid; gap: 4px; max-width: 100%; color: var(--muted); }
+#request-filters select { max-width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--paper); font: inherit; }
 body { margin: 0; color: var(--ink); background: #f8f9fb; font-family: "RT Basis", Arial, sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
 .shell { max-width: 1560px; min-height: calc(100svh - 96px); padding: 0 48px; margin: 0 auto; display: flex; flex-direction: column; }
 .header { min-height: 92px; display: flex; align-items: center; gap: 36px; border-bottom: 1px solid var(--line); }

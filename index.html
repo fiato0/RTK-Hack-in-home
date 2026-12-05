@@ -12,6 +12,16 @@
 <main id="main" class="workspace-main" data-screen="requests"><div class="prototype-bar"><span class="prototype-label"><span class="status-dot" aria-hidden="true"></span>Сессия</span><span id="session-note">Набор не загружен.</span></div><div class="workspace-top"><div><div class="section-label">Рабочее пространство</div><h1>Монтажные заявки</h1><p class="workspace-description">Всё для подготовки монтажных бригад к выезду.</p></div><div class="toolbar-actions"><a class="action primary" href="import.html">Загрузить JSON</a><button class="action" id="download-json" type="button" disabled title="Недоступно без загруженного набора">Скачать JSON</button><button class="action" id="clear-requests" type="button" disabled title="Недоступно без загруженного набора">Очистить заявки</button></div></div>
 <div class="workspace-grid">
 <section class="panel requests" aria-labelledby="requests-title"><div class="panel-heading"><h2 id="requests-title">Список заявок</h2><span class="muted" id="requests-count">Набор не загружен</span></div>
+<div id="request-filters" hidden>
+  <label>Статус <select id="status-filter">
+    <option value="">Все статусы</option>
+    <option value="reserved">Резерв</option>
+    <option value="waiting">Ожидает</option>
+    <option value="cancelled">Отменена</option>
+  </select></label>
+  <label>Материал <select id="material-filter"><option value="">Все материалы</option></select></label>
+  <button type="button" class="text-button" id="reset-filters">Сбросить фильтры</button>
+</div>
 <div class="table-scroll"><table><caption class="sr-only" id="requests-caption">Монтажные заявки. Данные не загружены.</caption><thead><tr><th>Заявка</th><th>Приоритет</th><th>Статус</th><th>Материалы</th></tr></thead><tbody id="requests-body"><tr><td colspan="4"><div class="empty-state"><span class="empty-marker" aria-hidden="true">—</span><h3>Пока нет заявок</h3><p>После загрузки файла здесь появятся заявки,<br>их приоритеты и состояние резервов.</p><a class="text-link" href="import.html">Перейти к загрузке файла</a></div></td></tr></tbody></table></div></section>
 <aside class="workspace-aside"><section class="panel" aria-labelledby="stock-title"><div class="panel-heading"><h2 id="stock-title">Свободные остатки</h2><span class="panel-dot" aria-hidden="true"></span></div><div id="free-stock-body"><div class="compact-empty"><p>Остатки ещё не загружены</p><span>Здесь будут коды материалов и доступные количества.</span><a class="text-link" href="inventory.html">Все материалы</a></div></div></section>
 <section class="panel" aria-labelledby="details-title"><div class="panel-heading"><h2 id="details-title">Детали заявки</h2></div><div id="request-details-body"><div class="compact-empty"><p>Заявка не выбрана</p><span>Здесь появятся состав заявки, дефицит и действие отмены резерва.</span></div></div></section></aside></div>

@@ -58,8 +58,33 @@ async function fetchState() {
   }
 }
 
+function showRequestState(state) {
+  const filters = document.getElementById('request-filters');
+  const material = document.getElementById('material-filter');
+  const previous = material.value;
+  const codes = new Set((state.requests || []).flatMap(request => Object.keys(request.items)));
+  material.replaceChildren(new Option('Все материалы', ''));
+  for (const code of [...codes].sort((a, b) => a.localeCompare(b, 'ru'))) {
+    material.add(new Option(code, code));
+  }
+  material.value = codes.has(previous) ? previous : '';
+  filters.hidden = false;
+  filters.onchange = () => renderRequests(state);
+  document.getElementById('reset-filters').onclick = () => {
+    document.getElementById('status-filter').value = '';
+    material.value = '';
+    renderRequests(state);
+  };
+  renderRequests(state);
+}
+
 function renderRequests(state) {
-  const requests = state.requests || [];
+  const all = state.requests || [];
+  const status = document.getElementById('status-filter').value;
+  const material = document.getElementById('material-filter').value;
+  const requests = all.filter(request =>
+    (!status || request.status === status) && (!material || Object.hasOwn(request.items, material))
+  );
   const count = document.getElementById('requests-count');
   const body = document.getElementById('requests-body');
   const caption = document.getElementById('requests-caption');
@@ -69,14 +94,16 @@ function renderRequests(state) {
   note.textContent = 'Набор загружен. Резерв посчитан на сервере.';
   download.disabled = false;
   if (clear) clear.disabled = false;
-  count.textContent = requests.length + ' ' + requestWord(requests.length);
+  count.textContent = status || material
+    ? 'Показано ' + requests.length + ' из ' + all.length
+    : all.length + ' ' + requestWord(all.length);
   caption.textContent = 'Монтажные заявки и состояние резервов.';
   body.replaceChildren();
   if (!requests.length) {
     const row = document.createElement('tr');
     const holder = document.createElement('td');
     holder.colSpan = 4;
-    holder.textContent = 'В наборе нет заявок.';
+    holder.textContent = all.length ? 'Нет заявок по выбранным фильтрам.' : 'В наборе нет заявок.';
     row.append(holder);
     body.append(row);
     renderFreeStock(state.stock);
@@ -296,7 +323,7 @@ async function refresh() {
   }
   const state = await fetchState();
   if (!state?.loaded) return;
-  if (screen === 'requests') renderRequests(state);
+  if (screen === 'requests') showRequestState(state);
   if (screen === 'inventory') renderInventory(state);
   if (screen === 'import') renderImportNote(state);
 }
@@ -311,7 +338,7 @@ async function cancelReserve(id, button) {
       button.disabled = false;
       return;
     }
-    renderRequests(data);
+    showRequestState(data);
   } catch {
     openMessage('Нет связи с сервером', 'Не удалось отменить резерв. Проверьте, что приложение открыто через сервер.', 'Данные на экране не изменены.');
     button.disabled = false;
