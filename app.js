@@ -228,7 +228,15 @@ function renderDetails(request) {
     const term = document.createElement('dt');
     const description = document.createElement('dd');
     term.textContent = label;
-    description.textContent = value;
+    if (label === 'Статус') {
+      const badge = document.createElement('span');
+      badge.className = 'row-status';
+      badge.dataset.status = request.status;
+      badge.textContent = value;
+      description.append(badge);
+    } else {
+      description.textContent = value;
+    }
     facts.append(term, description);
   }
   header.append(title, facts);
