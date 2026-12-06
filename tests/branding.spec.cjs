@@ -36,3 +36,27 @@ test('keeps RT-style control and card radii with normal heading spacing', async 
   expect(await page.locator('h1').evaluate(el => getComputedStyle(el).letterSpacing)).toBe('normal');
   expect(await page.locator('#error-dialog').evaluate(el => getComputedStyle(el).borderRadius)).toBe('24px');
 });
+
+//                  _\_.                  ._/_
+//               .\'    ```-`\|    |/'-'''    `/.
+//             .\'            \|  |/            `/.
+//          \.\'               \||/               `/./
+//         .'              ._._ || _._.              `.
+//        ./             ./'  | || |  `\.             \.
+//       /'            .'\ \  / /\ \  / /`.            `\
+//      /|            /|  \ \/ /..\ \/ /  |\            |\
+//      /|            /  /'   .\||/.   `\  \            |\
+//       /|          /` .'.---.    .---.`. '\          |\
+//        '/-/|--|-/'  / /     \  /     \ \  `\-|--|\-\`
+//                    | /       \/       \ |
+//                    | `.   ._()()_.   .' |
+//                 _\_\|  `._\.    ./_.'  |/_/_
+//             \_\`            \__/            '/_/
+//           \`    ____     o   /\   o     ____    '/
+//           =   .'`.   o    o /  \ o   o    .'`.   =
+//           '/  |   `._____..'    `.._____.'   |  \`
+//           -/        \                  /        \-
+//            '/-       \       ..       /       -\`
+//              '/     _.\      `'      /._     \`      PATRICK
+//               '//-''   \     ||     /   ``-\\`
+//                         \____/\____/
