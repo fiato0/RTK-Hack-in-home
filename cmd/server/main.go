@@ -15,6 +15,8 @@ func main() {
 	web := flag.String("web", ".", "directory with the frontend files")
 	flag.Parse()
 
+	// Postgres later: httpapi.New(storage.NewPostgres(dsn), *web).
+	// That adapter stores the DSN and does not open a connection.
 	server := &http.Server{
 		Addr:              *addr,
 		Handler:           httpapi.New(session.New(), *web),
