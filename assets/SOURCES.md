@@ -5,8 +5,6 @@
 ## Ростелеком
 
 - Референс: https://msk.rt.ru
-- В исходном HTML сайта обнаружены шрифты `BasisGrotesquePro-*-Web.woff2`, а в подключённых стилях — `#7700ff`, `#ff4f12`, `#101828`.
-- Локальные файлы `fonts/BasisGrotesquePro-{Regular,Medium,Bold}.woff2` загружены из `https://rt-static.rt.ru/themes/rt_ru/fonts/BasisGrotesquePro-{Regular,Medium,Bold}-Web.woff2`.
 - Логотип: https://www.company.rt.ru/about/identity/files/RGB_RT_logo-horizontal_main_ru.png
 - Страница фирменных материалов: https://www.company.rt.ru/about/identity/
 
