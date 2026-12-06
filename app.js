@@ -1,3 +1,34 @@
+function createRequestSelection(body, signal) {
+  if (!body) return () => {};
+  const scroller = body.closest('.table-scroll');
+  const table = body.closest('table');
+  const marker = document.createElement('div');
+  marker.className = 'request-selection';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.hidden = true;
+  scroller.prepend(marker);
+  function update(animate = false) {
+    const row = body.querySelector('.is-selected');
+    marker.hidden = !row;
+    if (!row) return;
+    const bounds = row.getBoundingClientRect();
+    const container = scroller.getBoundingClientRect();
+    // Resize/filter updates snap to their new grid; user selection slides.
+    marker.style.transition = animate ? '' : 'none';
+    marker.style.width = table.getBoundingClientRect().width + 'px';
+    marker.style.height = bounds.height + 'px';
+    marker.style.transform = 'translateY(' + (bounds.top - container.top + scroller.scrollTop) + 'px)';
+    if (!animate) {
+      marker.getBoundingClientRect();
+      marker.style.transition = '';
+    }
+  }
+  const observer = new ResizeObserver(() => update());
+  observer.observe(table);
+  signal.addEventListener('abort', () => observer.disconnect(), {once:true});
+  return update;
+}
+
 function initializeScreen(signal) {
 const fetch = (url, options = {}) => window.fetch(url, { ...options, signal });
 const dialog = document.getElementById('error-dialog');
@@ -5,6 +36,7 @@ const STATUS = { reserved: 'Резерв', waiting: 'Ожидает', cancelled:
 const numberFormat = new Intl.NumberFormat('ru-RU');
 let pendingFile = null;
 let selectedId = '';
+const moveRequestSelection = createRequestSelection(document.getElementById('requests-body'), signal);
 
 function openMessage(title, message, context) {
   if (signal.aborted || !dialog) return;
@@ -92,6 +124,7 @@ function renderRequests(state) {
   note.textContent = 'Набор загружен. Резерв посчитан на сервере.';
   download.disabled = false;
   if (clear) clear.disabled = false;
+  document.getElementById('reset-filters').disabled = !status && !material;
   count.textContent = status || material
     ? 'Показано ' + requests.length + ' из ' + all.length
     : all.length + ' ' + requestWord(all.length);
@@ -101,11 +134,17 @@ function renderRequests(state) {
     const row = document.createElement('tr');
     const holder = document.createElement('td');
     holder.colSpan = 4;
-    holder.textContent = all.length ? 'Нет заявок по выбранным фильтрам.' : 'В наборе нет заявок.';
+    holder.className = 'request-empty';
+    const title = document.createElement('strong');
+    title.textContent = all.length ? 'Нет заявок по выбранным фильтрам' : 'В наборе нет заявок';
+    const hint = document.createElement('p');
+    hint.textContent = all.length ? 'Выберите другой статус или материал.' : 'Загрузите файл с монтажными заявками.';
+    holder.append(title, hint);
     row.append(holder);
     body.append(row);
     renderFreeStock(state.stock);
     renderDetails(null);
+    moveRequestSelection();
     return;
   }
   if (!requests.some(request => request.id === selectedId)) {
@@ -122,9 +161,21 @@ function renderRequests(state) {
       cell(STATUS[request.status] || request.status),
       cell(formatItems(request.items))
     );
+    const badge = document.createElement('span');
+    badge.className = 'row-status';
+    badge.dataset.status = request.status;
+    badge.textContent = row.cells[2].textContent;
+    row.cells[2].replaceChildren(badge);
     const select = () => {
+      if (selectedId === request.id) return;
       selectedId = request.id;
-      renderRequests(state);
+      for (const candidate of body.querySelectorAll('.request-row')) {
+        const selected = candidate === row;
+        candidate.classList.toggle('is-selected', selected);
+        candidate.setAttribute('aria-selected', String(selected));
+      }
+      moveRequestSelection(true);
+      renderDetails(request);
     };
     row.addEventListener('click', select);
     row.addEventListener('keydown', event => {
@@ -137,6 +188,7 @@ function renderRequests(state) {
   }
   renderFreeStock(state.stock);
   renderDetails(requests.find(request => request.id === selectedId));
+  moveRequestSelection();
 }
 
 function renderFreeStock(stock) {

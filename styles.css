@@ -9,6 +9,7 @@
 .filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
 .filter-bar label { display: grid; gap: 6px; width: 13rem; max-width: 100%; min-width: 0; color: var(--muted); font-size: 13px; }
 .filter-bar select { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid #c8cbd3; border-radius: var(--radius-control); color: var(--ink); background-color: var(--paper); font: inherit; font-size: 14px; cursor: pointer; }
+.filter-bar select { appearance: none; -webkit-appearance: none; padding-right: 44px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23101828' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 16px 16px; background-position: right 14px center; }
 .filter-bar select:hover { border-color: var(--rt-purple); }
 .detail-line span, .detail-pad, .operation p { overflow-wrap: anywhere; }
 .detail-line strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
@@ -189,6 +190,31 @@ td { padding: 0; }
   [data-screen="inventory"] :is(th, .material-row td) { padding: 10px 4px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+/* Local styling for the requests list only. */
+#request-filters {background:#faf9fc;gap:12px 16px}
+#request-filters label {font-weight:500;color:#50576a}
+#request-filters select {font-weight:400;border-color:#cdd0da;background-color:white}
+#request-filters select:focus-visible {outline-offset:0;border-color:transparent}
+#reset-filters {font-family:inherit;text-decoration:none;padding:0 12px;border-radius:var(--radius-control);font-weight:500}
+#reset-filters:enabled:hover {background:#eee5fc}
+#reset-filters:disabled {color:#707582;cursor:default}
+.requests table {table-layout:fixed;min-width:540px}
+.requests th {background:#fcfcfd}
+.requests :is(th,.request-row td) {padding-left:20px;padding-right:20px}
+.requests .request-row td {overflow-wrap:anywhere}
+@media(max-width:1100px){.requests :is(th,.request-row td){padding-left:14px;padding-right:14px}}
+@media(max-width:760px){.requests :is(th,.request-row td){padding-left:10px;padding-right:10px}}
+.request-row td:first-child {font-weight:500;font-variant-numeric:tabular-nums}
+.requests .table-scroll {position:relative;isolation:isolate}
+.requests table {position:relative;z-index:1}
+.request-selection {position:absolute;top:0;left:0;pointer-events:none;background:#f3ecfd;border-left:3px solid #9763db;transition:transform .32s cubic-bezier(.22,1,.36,1),height .32s cubic-bezier(.22,1,.36,1);will-change:transform}
+.request-row.is-selected,.request-row.is-selected:hover {background:transparent}
+.request-row.is-selected td:first-child {box-shadow:none}
+.row-status {display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;line-height:1.35;background:#edf0f3;color:#4f5665;white-space:nowrap}
+.row-status[data-status=reserved] {background:#e8f4ec;color:#225c40}
+.row-status[data-status=waiting] {background:#fff0df;color:#80470a}
+.requests .request-empty {padding:32px 18px;text-align:center;white-space:normal}
+.request-empty strong {font-weight:500;font-size:16px}.request-empty p {margin:6px 0 0;color:var(--muted);font-size:14px}
 /* Две равные группы обеспечивают бесшовный цикл; логотипы не перерисованы. */
 .brand-marquee { position: relative; width: 100%; height: 96px; overflow: hidden; border-top: 1px solid var(--line); background: #fff; }
 .marquee-track { display: flex; width: max-content; height: 100%; animation: brand-scroll 36s linear infinite; will-change: transform; }
