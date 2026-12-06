@@ -222,15 +222,15 @@ td { padding: 0; }
 .marquee-pair { display: inline-flex; flex-shrink: 0; align-items: center; gap: 28px; }
 .marquee-pair img { display: block; object-fit: contain; flex-shrink: 0; }
 .stankin-mark { width: 170px; height: 51px; }
+/* The wordmark sits below the center of the Rostelecom PNG. */
+.marquee-pair .rt-mark { transform: translateY(-10%); }
 .rt-mark { width: 200px; height: 70px; }
-.collab-cross { color: var(--rt-orange); font-size: 30px; line-height: 1; font-weight: 400; }
 @keyframes brand-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (max-width: 760px) {
   .marquee-group { gap: 40px; padding-right: 40px; }
   .marquee-pair { gap: 18px; }
   .stankin-mark { width: 136px; height: 41px; }
   .rt-mark { width: 160px; height: 56px; }
-  .collab-cross { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; transform: none; will-change: auto; width: 100%; }
